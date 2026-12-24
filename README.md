@@ -1,5 +1,28 @@
 # TXT, CSV, HTML and RTF to vCard
 
+**Turn an exported contact list into a file you can review before importing it.**
+
+![Contact converter help with output formats, encoding, delimiter and strict mode](docs/screenshots/overview.png)
+
+*Excerpt of the local Python CLI help. No address book was opened.*
+
+[Browser converter](#use-online) · [Run locally](#run) · [Import into Contacts](#bulk-import-into-apple-or-google-contacts) · [RTF layout](#expected-rtf-document-layout)
+
+## Try the sample list
+
+A volunteer coordinator might have a CSV, a team directory might be an HTML table and an older contact archive might be a labeled RTF file. Begin with a sample in the matching format so you can check the result before converting personal records.
+
+After [installing the requirements](#run), run these commands in the repository root with unused output names.
+
+```sh
+python3 rtf_to_vcard.py example.csv -o preview.vcf
+python3 rtf_to_vcard.py example.csv --output-format google-csv -o preview-google.csv
+```
+
+Open the outputs in a text editor. Compare names, phone numbers, email addresses and notes against [the original rows](example.csv). Check accented characters and fields containing commas before importing a larger list.
+
+If all values land in one field, check the delimiter. For a labeled text document, compare the [RTF example](example.rtf) with the expected field names. Preserve the original export and import a small batch first so you can spot duplicates.
+
 Python 3.9+ command-line app. Reads local TXT/CSV/TSV columns, HTML contact tables,
 or a labeled RTF document and writes all contacts
 to one UTF-8 vCard 3.0 file. `.vcf` is the usual vCard extension; an explicit
