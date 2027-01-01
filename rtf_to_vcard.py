@@ -5,6 +5,9 @@ import argparse
 import csv
 import json
 import io
+import os
+import stat
+import tempfile
 import unicodedata
 import re
 import sys
@@ -509,6 +512,38 @@ def make_vcards(contacts, list_name=""):
     return "\r\n".join(fold(line) for line in lines) + "\r\n"
 
 
+def same_input_and_output(source, destination):
+    if source.resolve() == destination:
+        return True
+    try:
+        return source.samefile(destination)
+    except FileNotFoundError:
+        return False
+
+
+def write_export(destination, content, force):
+    if not force:
+        with destination.open("xb") as handle:
+            handle.write(content)
+        return
+
+    with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".contact-export-") as staging:
+        staged = Path(staging) / "export"
+        with staged.open("xb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            mode = destination.stat().st_mode
+        except FileNotFoundError:
+            pass
+        else:
+            if not stat.S_ISREG(mode):
+                raise ValueError("Choose a regular file as the export destination.")
+            staged.chmod(mode & 0o777)
+        staged.replace(destination)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Input .txt, .csv, .tsv, .html, .htm, or .rtf file")
@@ -523,7 +558,8 @@ def main():
     args = parser.parse_args()
     output = args.output or (args.input.with_name(args.input.stem + "-google.csv") if args.output_format == "google-csv" else args.input.with_suffix(".vcf"))
     try:
-        if args.input.resolve() == output.resolve():
+        destination = output.resolve()
+        if same_input_and_output(args.input, destination):
             raise ValueError("Input and output must be different files.")
         if args.input.suffix.lower() not in {".rtf", ".txt", ".csv", ".tsv", ".html", ".htm"}:
             fail("UNSUPPORTED_FORMAT", "Choose a .txt, .csv, .tsv, .html, .htm, or .rtf contact file.")
@@ -557,9 +593,7 @@ def main():
         if any(isinstance(warning, str) for warning in warnings) and args.strict:
             raise ValueError("Unrecognized lines found; no output written.")
         result = make_google_csv(contacts, args.list_name) if args.output_format == "google-csv" else make_vcards(contacts, args.list_name)
-        encoded = result.encode("utf-8")
-        with output.open("wb" if args.force else "xb") as handle:
-            handle.write(encoded)
+        write_export(destination if args.force else output, result.encode("utf-8"), args.force)
     except UnicodeDecodeError:
         parser.exit(1, "Error [INVALID_ENCODING]: Save your file as UTF-8 text, or specify its encoding with --encoding.\n")
     except FileExistsError:

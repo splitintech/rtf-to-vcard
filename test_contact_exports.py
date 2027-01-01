@@ -1,15 +1,18 @@
 import csv
+import errno
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fixture_runner import run
-from rtf_to_vcard import ConversionError, make_google_csv, make_vcards, parse_table, validate_list_name
+from rtf_to_vcard import ConversionError, main, make_google_csv, make_vcards, parse_table, validate_list_name
 
 
 class ContactExportTests(unittest.TestCase):
@@ -80,6 +83,41 @@ class ContactExportTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(output.read_bytes(), before)
             self.assertEqual(source.read_text(), 'Name,Phone\nAlex,001234')
+
+    def test_force_rejects_an_output_hard_linked_to_the_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder, 'contacts.csv')
+            source.write_bytes(b'Name\nAlex\n')
+            output = source.with_suffix('.vcf')
+            try:
+                os.link(source, output)
+            except OSError as error:
+                self.skipTest(f'hard links unavailable: {error}')
+
+            result = subprocess.run([sys.executable, str(Path(__file__).with_name('rtf_to_vcard.py')),
+                                     str(source), '--force'], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Input and output must be different files.', result.stderr)
+            self.assertEqual(source.read_bytes(), b'Name\nAlex\n')
+            self.assertTrue(source.samefile(output))
+
+    def test_force_keeps_previous_export_when_staging_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder, 'contacts.csv')
+            output = source.with_suffix('.vcf')
+            source.write_bytes(b'Name\nAlex\n')
+            output.write_bytes(b'previous export')
+            command = ['rtf_to_vcard.py', str(source), '--force']
+            error_output = io.StringIO()
+            failure = OSError(errno.ENOSPC, 'No space left on device')
+            with patch.object(sys, 'argv', command), patch.object(sys, 'stderr', error_output):
+                with patch('os.fsync', side_effect=failure):
+                    with self.assertRaises(SystemExit) as error:
+                        main()
+            self.assertEqual(error.exception.code, 1)
+            self.assertIn('No space left on device', error_output.getvalue())
+            self.assertEqual(output.read_bytes(), b'previous export')
+            self.assertCountEqual(Path(folder).iterdir(), [source, output])
 
 
 ROOT = Path(__file__).resolve().parent

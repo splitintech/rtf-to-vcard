@@ -53,6 +53,8 @@ For the remaining Apple check, use a disposable macOS user with an empty local C
 
 The RTF fixture reproduced two export failures before the fixes. The Google CSV writer rejected repeated phone and email values. The RTF text decoder returned separate UTF-16 surrogate code units for a valid supplementary Unicode character, causing the UTF-8 exports to fail. The CLI now emits Google's numbered label/value pairs and joins valid surrogate pairs before serialization. Invalid pairs stop both exports before an existing output can be replaced.
 
+The CLI rejects source and output paths that point to the same file, including hard links. Forced replacement writes and syncs a staged file on the destination filesystem before publishing it atomically. A simulated out-of-space error leaves the previous export intact. Ordinary outputs use exclusive creation.
+
 The vCard writer retains repeated organization, title, address and URL fields. The Google CSV writer reports these repetitions before writing. Both writers retain repeated notes. The [usage guide](../../README.md#import-compatibility-and-duplicate-review) covers counts, duplicate review and recovery. The Apple framework's omission happens on native re-export, so the generated vCard keeps the original notes and categories. The remaining destination checks are recorded in step 3.
 
 ## Verification

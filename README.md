@@ -270,6 +270,9 @@ Repeated company, role, address or website values are written as repeated vCard
 properties. The CLI rejects them for Google CSV and identifies the contact and
 field. Both formats join repeated Notes with line breaks. Validation and UTF-8
 encoding complete before any output is opened, including with `--force`.
+The source and export must be distinct files, including when paths are linked.
+With `--force`, the CLI writes and syncs the replacement before publishing it,
+so a failed write leaves an existing export intact.
 The [export schema](export-schema.json) specifies the standard Google columns.
 See the [shared export fixtures](export-fixtures.json) and [field manifest](fixtures/field-manifest.json).
 
