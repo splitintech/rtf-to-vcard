@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Zoë Reed",
+    "organization": "Example Cooperative",
+    "title": "Editor",
+    "emails": [
+      "first@example.invalid",
+      "second@example.invalid"
+    ],
+    "phones": [
+      "+1 202-555-0134",
+      "+1 202-555-0147"
+    ],
+    "note": "Has two work numbers.\nContact list: Équipe Fixture"
+  },
+  {
+    "name": "李明",
+    "organization": "",
+    "title": "",
+    "emails": [
+      "li@example.invalid"
+    ],
+    "phones": [],
+    "note": "Contact list: Équipe Fixture"
+  }
+]

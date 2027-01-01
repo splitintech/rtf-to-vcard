@@ -23,3 +23,15 @@ jobs:
       - run: python validate_vcards.py
       - run: python rtf_to_vcard.py example.rtf -o /tmp/rtf-smoke.vcf
       - run: python3 scripts/check-migration.py
+  apple-contacts:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Convert the Unicode, multi-value RTF fixture
+        run: python rtf_to_vcard.py fixtures/apple-contacts.rtf --list-name 'Équipe Fixture' -o "$RUNNER_TEMP/contacts.vcf"
+      - name: Import and re-export using the native Contacts framework
+        run: swift scripts/check-apple-contacts.swift "$RUNNER_TEMP/contacts.vcf" fixtures/apple-contacts.json --hosted-store-if-authorized
