@@ -25,6 +25,7 @@ def normalize_header(value):
 
 ALIASES = {normalize_header(alias): field for field, aliases in SCHEMA["fields"].items() for alias in aliases}
 LABEL = re.compile(r"^([^:\t]+?)\s*(?::|\t)\s*(.*)$")
+GOOGLE_NUMBERED_FIELDS = ("email", "phone")
 
 
 class ConversionError(ValueError):
@@ -84,6 +85,12 @@ def conversion_warnings(generated, extras):
     return warnings
 
 
+def display_name(contact):
+    if len(contact.get("name", ())) > 1:
+        fail("MULTIPLE_NAMES", "Use one Name per contact. Start a new record for each contact.")
+    return next((value for field in SCHEMA["nameFallback"] for value in contact.get(field, ()) if value), SCHEMA["unnamedContact"])
+
+
 def convert_tables(tables):
     contacts, issues, extra_columns = [], [], []
     generated = 0
@@ -111,7 +118,7 @@ def convert_tables(tables):
             if notes:
                 contact["notes"] = ["\n".join(notes)]
             if "name" not in contact:
-                contact["name"] = [next((contact[field][0] for field in SCHEMA["nameFallback"] if contact.get(field)), SCHEMA["unnamedContact"])]
+                contact["name"] = [display_name(contact)]
                 generated += 1
             if contact.get("website") and re.search(r"[\r\n]", contact["website"][0]):
                 column = next(i + 1 for i, (_, field) in enumerate(fields) if field == "website")
@@ -431,21 +438,39 @@ def make_google_csv(contacts, list_name=""):
     list_name = validate_list_name(list_name)
     if len(contacts) > EXPORT_SCHEMA["googleBatchSize"]:
         fail("GOOGLE_CONTACT_LIMIT", "Google accepts up to 3,000 contacts per import. Split the input or use the browser converter to download CSV parts.")
+
+    base_columns = EXPORT_SCHEMA["googleColumns"]
+    columns = base_columns.copy()
+    for field in GOOGLE_NUMBERED_FIELDS:
+        templates = [column for column in base_columns if column["field"] == field]
+        width = max((len(contact.get(field, ())) for contact in contacts), default=0)
+        for index in range(1, width):
+            for template in templates:
+                header = template["header"].replace(" 1 - ", f" {index + 1} - ")
+                columns.append(dict(template, header=header, index=index))
+
     output = io.StringIO(newline="")
     writer = csv.writer(output, lineterminator="\r\n")
-    writer.writerow([column["header"] for column in EXPORT_SCHEMA["googleColumns"]])
-    for contact in contacts:
-        if any(len(values) > 1 for field, values in contact.items() if field != "notes"):
-            fail("GOOGLE_MULTIPLE_VALUES", "Google CSV export accepts one value per field. Use vCard to preserve repeated RTF fields.")
-        values = {field: "\n".join(items) for field, items in contact.items()}
-        values["name"] = next((values[field] for field in SCHEMA["nameFallback"] if values.get(field)), SCHEMA["unnamedContact"])
-        values["listName"] = list_name
-        website = values.get("website", "")
+    writer.writerow([column["header"] for column in columns])
+    for row, contact in enumerate(contacts, 1):
+        name = display_name(contact)
+        for field, items in contact.items():
+            if len(items) > 1 and field not in (*GOOGLE_NUMBERED_FIELDS, "notes"):
+                fail("GOOGLE_MULTIPLE_VALUES", f"Contact {row} has multiple {field} values. Use vCard to preserve them.", row=row, field=field)
+        values = dict(contact, name=[name], listName=[list_name],
+                      notes=["\n".join(contact.get("notes", ()))])
+        website = next(iter(values.get("website", ())), "")
         if "\n" in website or "\r" in website:
             raise ValueError("Website values must stay on one line.")
         if website and not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", website):
-            values["website"] = "https://" + website
-        writer.writerow([column.get("label", values.get(column["field"], "")) if values.get(column["field"]) else "" for column in EXPORT_SCHEMA["googleColumns"]])
+            values["website"] = ["https://" + website]
+        cells = []
+        for column in columns:
+            items = values.get(column["field"], ())
+            index = column.get("index", 0)
+            value = items[index] if index < len(items) else ""
+            cells.append(column.get("label", value) if value else "")
+        writer.writerow(cells)
     return output.getvalue()
 
 
@@ -453,7 +478,7 @@ def make_vcards(contacts, list_name=""):
     list_name = validate_list_name(list_name)
     lines = []
     for contact in contacts:
-        name = escape(next((contact[field][0] for field in SCHEMA["nameFallback"] if contact.get(field)), SCHEMA["unnamedContact"]))
+        name = escape(display_name(contact))
         # Keep the full name intact instead of guessing cultural name order.
         lines.extend(["BEGIN:VCARD", "VERSION:3.0", f"FN:{name}", f"N:;{name};;;"])
         for company in contact.get("company", []):
@@ -513,7 +538,13 @@ def main():
             raw = data.decode(encoding).lstrip("\ufeff \r\n\t")
             if not raw.startswith("{\\rtf"):
                 raise ValueError("Input is not an RTF document.")
-            contacts, warnings = parse_contacts(rtf_to_text(raw, encoding=encoding))
+            text = rtf_to_text(raw, encoding=encoding)
+            # RTF Unicode escapes are UTF-16 code units. Join surrogate pairs before exporting UTF-8.
+            try:
+                text = text.encode("utf-16-le", errors="surrogatepass").decode("utf-16-le")
+            except UnicodeDecodeError:
+                fail("INVALID_RTF_UNICODE", "The RTF contains an incomplete Unicode character. Re-save it as RTF or UTF-8 text.")
+            contacts, warnings = parse_contacts(text)
         elif args.input.suffix.lower() in {".html", ".htm"}:
             contacts, warnings = parse_html(data.decode(args.encoding or "utf-8-sig"))
         else:
@@ -526,8 +557,9 @@ def main():
         if any(isinstance(warning, str) for warning in warnings) and args.strict:
             raise ValueError("Unrecognized lines found; no output written.")
         result = make_google_csv(contacts, args.list_name) if args.output_format == "google-csv" else make_vcards(contacts, args.list_name)
-        with output.open("w" if args.force else "x", encoding="utf-8", newline="") as handle:
-            handle.write(result)
+        encoded = result.encode("utf-8")
+        with output.open("wb" if args.force else "xb") as handle:
+            handle.write(encoded)
     except UnicodeDecodeError:
         parser.exit(1, "Error [INVALID_ENCODING]: Save your file as UTF-8 text, or specify its encoding with --encoding.\n")
     except FileExistsError:

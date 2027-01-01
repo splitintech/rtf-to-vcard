@@ -1,0 +1,98 @@
+{
+  "listName": "Équipe, archive",
+  "cases": [
+    {
+      "input": "fields/contacts.txt",
+      "encoding": "cp1252",
+      "cliEncoding": "cp1252",
+      "count": 2,
+      "contacts": [
+        {
+          "name": "Élodie Fournier",
+          "company": "Atelier Rhône",
+          "phones": ["00129"],
+          "notes": "Dossier « A »; 5 €"
+        },
+        {
+          "name": "Élodie Fournier",
+          "company": "Atelier Rhône",
+          "phones": ["00129"],
+          "notes": "Dossier « A »; 5 €"
+        }
+      ]
+    },
+    {
+      "input": "fields/contacts.tsv",
+      "encoding": "utf-16",
+      "cliEncoding": "utf-16",
+      "count": 1,
+      "contacts": [
+        {
+          "name": "林美",
+          "address": "12 Lake Road,\tSuite B",
+          "emails": ["mei@example.invalid"],
+          "notes": "She said \"yes\"."
+        }
+      ]
+    },
+    {
+      "input": "fields/contacts.csv",
+      "encoding": "utf-8-sig",
+      "count": 2,
+      "contacts": [
+        {
+          "name": "Núñez, Imani",
+          "company": "Koru, Inc.",
+          "address": "7 Meadow Rd, Unit 4",
+          "emails": ["imani@example.invalid"],
+          "phones": ["000312"],
+          "role": "Editor",
+          "website": "https://contacts.example.invalid",
+          "notes": "Quoted \"memo\"; route \\west\nSecond line\nSource: Synthetic roster"
+        },
+        {
+          "name": "Unnamed contact",
+          "address": "12 Terrace Street"
+        }
+      ]
+    },
+    {
+      "input": "fields/contacts.html",
+      "encoding": "utf-8",
+      "count": 1,
+      "contacts": [
+        {
+          "name": "ოანა დვალი",
+          "company": "Arbor & Fern",
+          "address": "North Block\nSecond Floor",
+          "emails": ["oana+tag@example.invalid"],
+          "phones": ["+12025550110"],
+          "website": "https://example.invalid/?a=1&b=2",
+          "notes": "Keep \"as is\""
+        }
+      ]
+    },
+    {
+      "input": "fields/contacts.rtf",
+      "encoding": "ascii",
+      "count": 2,
+      "contacts": [
+        {
+          "name": "李明 😀",
+          "company": "Café Lab",
+          "address": "5 Oak Road, Suite 2",
+          "emails": ["li@example.invalid", "lab@example.invalid"],
+          "phones": ["00123", "+1 202-555-0191", "+1 202-555-0192"],
+          "role": "Researcher",
+          "website": "https://lab.example.invalid",
+          "notes": "Check, then send; keep the path \\root\nFollow-up"
+        },
+        {
+          "name": "Amélie Lee",
+          "emails": ["amelie@example.invalid"],
+          "phones": ["00789"]
+        }
+      ]
+    }
+  ]
+}

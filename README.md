@@ -36,7 +36,8 @@ Add a TXT, CSV, TSV, HTML, or HTM file to convert it directly in your browser, w
 completion percentage, and download a `.vcf` file. Contact contents stay on your
 device. The hosted tool accepts UTF-8 files up to 5 MB and 20,000 contacts.
 For HTML, use a contact table with a header row as shown in [HTML input](#html-input).
-For RTF files, use the Python CLI below.
+The browser accepts one phone and one email per row. For labeled RTF, repeated
+phone and email values, or a legacy text encoding, use the [Python CLI](#run).
 
 ## Bulk import into Apple or Google Contacts
 
@@ -210,8 +211,25 @@ See Apple's [contact account settings](https://support.apple.com/en-mt/guide/iph
 and Google's [iPhone/iPad sync guide](https://support.google.com/contacts/answer/2753077?co=GENIE.Platform%3DiOS&hl=en).
 
 The platform guides above were checked against Apple and Google documentation on
-2026-10-16. Automated conversion tests are separate from actual account/device
-imports; button labels can vary by OS version.
+2026-10-16. Button labels can vary by OS version.
+
+### Import compatibility and duplicate review
+
+The macOS Contacts framework loaded the synthetic vCard and re-exported both
+Unicode names, repeated phone numbers and emails, organization and title. It
+read Notes from the original vCard and omitted Notes and categories from its own
+vCard export in the observed check. The converter keeps both fields in its
+original vCard. Apple Contacts application and Google Contacts account behavior,
+including duplicate prompts and label creation, still need a disposable-account
+import. See the [acceptance record](docs/plans/2026-12-30-functional-readiness-implementation.md#3-round-trip-through-real-importers).
+
+Keep the source export and a backup of the destination address book. Check the
+browser's ready count or the CLI's converted count against your expected rows,
+including any duplicates. Open the output in a text editor and review a few
+names, leading zeroes, repeated fields, notes and the chosen list name. Import a
+small test batch into an empty test list or account first. Re-export that batch
+before trying the full import. If the destination drops a field, keep the source
+and generated file and correct the test batch before importing again.
 
 ### Add another batch later
 
@@ -241,11 +259,19 @@ python3 rtf_to_vcard.py contacts.csv --output-format google-csv --list-name "Bos
 
 `--output-format google-csv` defaults to `contacts-google.csv`, avoiding overwriting
 the input CSV. The CLI accepts up to 3,000 contacts per Google CSV; for larger lists,
-split the input or use the browser's numbered exports. Repeated fields in labeled
-RTF require vCard output to avoid losing values. Validation completes before any
-output is opened, including with `--force`. The shared export rules and additional
-regression fixtures are in [export-schema.json](export-schema.json) and
-[export-fixtures.json](export-fixtures.json).
+split tabular input or use the browser's numbered exports. Split labeled RTF at
+contact boundaries and save each part as a complete RTF document. The CLI adds
+numbered `Email` and `Phone` label/value columns when a labeled RTF contact has
+several of either. The values stay in source order and unused slots stay blank.
+The Google export uses `Work` for email, phone, address and website labels. The
+list name is exported in `Labels`. [Google's CSV template instructions](https://support.google.com/contacts/answer/15147365?hl=en).
+
+Repeated company, role, address or website values are written as repeated vCard
+properties. The CLI rejects them for Google CSV and identifies the contact and
+field. Both formats join repeated Notes with line breaks. Validation and UTF-8
+encoding complete before any output is opened, including with `--force`.
+The [export schema](export-schema.json) specifies the standard Google columns.
+See the [shared export fixtures](export-fixtures.json) and [field manifest](fixtures/field-manifest.json).
 
 The first nonblank line must contain column headers, followed by one contact per
 row. Header names are case-insensitive and columns can be reordered. Example CSV
@@ -367,8 +393,10 @@ python3 -m unittest discover -s . -p 'test_*.py' -v
 Unicode characters whose full fold differs from lowercase, so JavaScript can
 match Python's Unicode header behavior. `fixtures.json` contains synthetic valid
 and invalid examples. `fixture_runner.py` exposes the Python results as JSON for
-SplitIn's cross-language tests. These files and the CLI are mirrored into SplitIn;
-update the mirror with the same change and run both test suites.
+SplitIn's cross-language tests. Shared tabular changes should be checked in both
+repositories. The [field manifest](fixtures/field-manifest.json) exercises actual
+CLI files and checks each output with `csv` and `vobject`. Install
+`vobject==0.9.9` and `-r requirements.txt` in the test environment to run all checks.
 
 The browser test suite compares decoded vCard properties, counts, warnings, and
 structured errors with Python. It also covers all 255 nonempty field subsets,
@@ -409,8 +437,9 @@ Contact: +44 20 7946 0958
 
 Each `Name:` starts a contact. Other fields are optional. Labels are
 case-insensitive; `Phone`, `Mobile`, `Telephone`, `Organization`, and `URL`
-are also accepted. Repeat an Email, Contact, or Website line for multiple
-values; put one value on each line. Tabs can separate labels and values.
+are also accepted. Repeat an Email or Phone line for multiple values in both
+formats. Repeat Website, Company, Role, or Address when exporting vCard. Put
+one value on each line. Tabs can separate labels and values.
 Names are preserved whole rather than split into guessed first/last names.
 Phone numbers keep their original formatting. Websites without a scheme
 receive `https://`.
